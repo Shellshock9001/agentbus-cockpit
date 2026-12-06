@@ -6,6 +6,7 @@ import { ApprovalsPanel } from './components/ApprovalsPanel';
 import { AgentsDialog } from './components/AgentsDialog';
 import { SettingsPage } from './components/SettingsPage';
 import { AppsPage, AppsApi } from './components/AppsPage';
+import { AppDraft, appDraftPrompt } from './data/appDraft';
 import { MachinesPage } from './components/MachinesPage';
 import { RUNNERS_PAGE_POLL_MS, useRunners } from './components/RunnersList';
 import { usePage } from './page';
@@ -1569,6 +1570,7 @@ export const App: React.FC<AppProps> = ({ dataSource: propDataSource, sourceLabe
   // A Review prefill for the message box: the Review button beside Apply
   // fills it, the conversation takes it once, then it is cleared.
   const [prefill, setPrefill] = useState<{ session: string; text: string; agent?: string } | null>(null);
+  const [appDraft, setAppDraft] = useState<AppDraft | null>(null);
   // The harness (vendor) an agent reference belongs to: a saved agent's
   // harness, or the reference itself when it already names a harness.
   const harnessOfRef = (ref: string) => savedAgents?.find((a) => a.id === ref)?.harness ?? ref;
@@ -1669,6 +1671,13 @@ export const App: React.FC<AppProps> = ({ dataSource: propDataSource, sourceLabe
     return (
       <AppsPage
         api={appsApi!}
+        initialDraft={appDraft}
+        onDraftTaken={() => setAppDraft(null)}
+        authorSession={sessionView?.title || sessionView?.id}
+        onAuthor={sessionView?.resumable && !draftsRef.current.get(sessionView.id) ? (goal) => {
+          setPrefill({ session: sessionView.id, text: appDraftPrompt(goal) });
+          goPage('cockpit');
+        } : undefined}
         onBack={() => goPage('cockpit')}
         onMachines={openMachines}
         onSettings={settingsApi ? openSettings : undefined}
@@ -1978,6 +1987,7 @@ export const App: React.FC<AppProps> = ({ dataSource: propDataSource, sourceLabe
         />
       ) : (
       <RightPanel
+        onDraftApp={appsApi ? (draft) => { setAppDraft(draft); goPage('apps'); } : undefined}
         turn={selectedTurn}
         totalTurns={turns.length}
         selection={selection}

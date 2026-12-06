@@ -4,6 +4,7 @@ import { Button } from './Controls';
 import { ConfirmDialog } from './Dialog';
 import { Loading, Notice } from './Notice';
 import { AppDef, AppSummary, AppWorkflow } from '../types';
+import { AppDraft, recognizeAppDraft } from '../data/appDraft';
 
 // The Apps page (/apps): the apps AgentBus serves to agents — our reusable
 // capabilities and the person's own. The left column lists them; picking one
@@ -25,6 +26,10 @@ export interface AppsApi {
 interface AppsPageProps {
   api: AppsApi;
   onBack: () => void;
+  initialDraft?: AppDraft | null;
+  onDraftTaken?: () => void;
+  authorSession?: string;
+  onAuthor?: (goal: string) => void;
   // The foot nav targets, passed to PageFrame. The Apps row is left out here.
   onMachines?: () => void;
   onSettings?: () => void;
@@ -54,6 +59,10 @@ const SKELETON = `{
 export const AppsPage: React.FC<AppsPageProps> = ({
   api,
   onBack,
+  initialDraft,
+  onDraftTaken,
+  authorSession,
+  onAuthor,
   onMachines,
   onSettings,
   version,
@@ -67,8 +76,11 @@ export const AppsPage: React.FC<AppsPageProps> = ({
   const [picked, setPicked] = useState<string | null>(null);
   const [def, setDef] = useState<AppDef | null>(null);
   const [defErr, setDefErr] = useState<string | null>(null);
-  const [adding, setAdding] = useState(false);
-  const [addText, setAddText] = useState(SKELETON);
+  const [adding, setAdding] = useState(!!initialDraft);
+  const [addText, setAddText] = useState(initialDraft?.text ?? SKELETON);
+  const [origin, setOrigin] = useState(initialDraft ?? null);
+  const [goal, setGoal] = useState('');
+  useEffect(() => { if (initialDraft) onDraftTaken?.(); }, [initialDraft, onDraftTaken]);
   const [addErr, setAddErr] = useState<string | null>(null);
   // One list operation runs at a time. While an add or remove and its refresh
   // are in flight, busy disables the controls that would start another action
@@ -142,6 +154,8 @@ export const AppsPage: React.FC<AppsPageProps> = ({
     setPicked(null);
     setAddErr(null);
     setAddText(SKELETON);
+    setOrigin(null);
+    setGoal('');
     setAdding(true);
   };
 
@@ -218,6 +232,15 @@ export const AppsPage: React.FC<AppsPageProps> = ({
           {/* While busy every control of the form is held — the field and
               both buttons — so an edit or a second submit made during the add
               and its refresh cannot be lost or land on a changed page. */}
+          {origin && <p className="pg-note">Agent draft from turn {origin.turn} in session {origin.session}. Review the exact definition before registering it. Nothing has been registered.</p>}
+          {onAuthor && !origin && (
+            <div className="apps-author">
+              <label htmlFor="app-goal">Draft with an agent</label>
+              <textarea id="app-goal" className="pg-text" rows={3} value={goal} disabled={busy} onChange={(e) => setGoal(e.target.value)} placeholder="Describe the reusable capability you need" />
+              <p className="pg-note">Prepare a message in {authorSession}. Choose an agent and send it yourself. Import its JSON reply from the turn result.</p>
+              <Button kind="secondary" disabled={busy || !goal.trim()} onClick={() => onAuthor(goal)}>Prepare agent prompt</Button>
+            </div>
+          )}
           <textarea
             className="pg-text apps-text"
             aria-label="App definition"
@@ -275,7 +298,25 @@ export const AppsPage: React.FC<AppsPageProps> = ({
 
   // The right column: the picked app's full definition (inputs and run).
   let side: React.ReactNode = null;
-  if (picked && !adding) {
+  if (adding && origin) {
+    const parsed = recognizeAppDraft(addText);
+    const value = parsed ? JSON.parse(parsed) : null;
+    side = (
+      <>
+        <ColHead title="Draft review" />
+        <div className="colbody pg-body apps-side">
+          {value ? <>
+            <p className="apps-desc">{value.description}</p>
+            <div className="sub-h">Proposed run</div>
+            <pre className="apps-expr">{JSON.stringify(value.run, null, 2)}</pre>
+            <div className="sub-h">Inputs</div>
+            <pre className="apps-expr">{JSON.stringify(value.inputs, null, 2)}</pre>
+          </> : <p className="pg-note">Edit the definition to preview its proposed operations.</p>}
+          <p className="pg-note">This is a preview, not validation. AgentBus validates the definition when you add it and enforces permissions when it runs.</p>
+        </div>
+      </>
+    );
+  } else if (picked && !adding) {
     side = (
       <>
         <ColHead title="Definition" />

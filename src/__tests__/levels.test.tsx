@@ -628,3 +628,21 @@ describe('failed calls and hidden details', () => {
     r.unmount();
   });
 });
+
+it('opens an agent app proposal in the registry editor without registering it', async () => {
+  const definition = { name: 'failed_turns', description: 'Read failed turns', where: 'control', inputs: { type: 'object', properties: {} }, run: { kind: 'api', method: 'GET', path: '/api/v0/turns' } };
+  const record = events().map(e => e.kind === 'model.responded' && e.exchange === 'x2' ? { ...e, text: JSON.stringify(definition) } : e);
+  const registered: unknown[] = [];
+  const source = Object.assign(new ReplayDataSource(jsonl(record)), {
+    listApps: async () => [],
+    getApp: async () => definition,
+    addApp: async (d: typeof definition) => { registered.push(d); return d; },
+    removeApp: async () => {},
+  });
+  const { r, qa } = await app(source);
+  await click(qa('button').find(b => b.textContent?.trim() === 'Review as app draft'));
+  await flush();
+  expect(r.container.textContent).toContain('Agent draft from turn T1 in session lv');
+  expect(registered).toEqual([]);
+  window.history.replaceState(null, '', '/');
+});

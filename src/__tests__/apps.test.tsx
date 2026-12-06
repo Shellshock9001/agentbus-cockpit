@@ -3,6 +3,7 @@ import { act } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { AppsPage, AppsApi, whereLabel } from '../components/AppsPage';
 import { AppDef } from '../types';
+import { recognizeAppDraft, appDraftPrompt } from '../data/appDraft';
 import { click, flush, render, unmountAll } from './helpers';
 
 function def(name: string, extra: Partial<AppDef> = {}): AppDef {
@@ -300,5 +301,45 @@ describe('the plain labels', () => {
     expect(whereLabel('control')).toBe('AgentBus');
     expect(whereLabel('')).toBe('AgentBus');
     expect(whereLabel('runner:mac')).toBe('mac');
+  });
+});
+
+describe('agent-authored app drafts', () => {
+  it('recognizes only one whole JSON definition, including a fenced reply', () => {
+    const json = JSON.stringify(def('draft'));
+    expect(recognizeAppDraft(json)).toBe(json);
+    expect(recognizeAppDraft('```json\n' + json + '\n```')).toBe(json);
+    expect(recognizeAppDraft('Explanation: ' + json)).toBeNull();
+    expect(recognizeAppDraft(json + json)).toBeNull();
+    expect(recognizeAppDraft('{"name":"draft","run":null}')).toBeNull();
+    expect(recognizeAppDraft('[]')).toBeNull();
+    expect(appDraftPrompt(' Inspect failed turns ')).toContain('Goal: Inspect failed turns');
+  });
+
+  it('imports a proposal without registering, then registers on explicit add', async () => {
+    const { api, store } = fakeApi([]);
+    const original = def('agent_draft');
+    const draft = { text: JSON.stringify(original), session: 's1', turn: 't1' };
+    const r = await render(<AppsPage api={api} onBack={() => {}} initialDraft={draft} />);
+    await flush();
+    expect(store.size).toBe(0);
+    expect(r.container.textContent).toContain('Agent draft from turn t1 in session s1');
+    expect(r.container.textContent).toContain('/api/v0/turns');
+    await click(button(r.container, 'Add app')!);
+    await flush();
+    expect(store.get('agent_draft')).toEqual(original);
+    expect(store.size).toBe(1);
+  });
+
+  it('prepares an agent prompt without calling the registry', async () => {
+    const { api, store } = fakeApi([]);
+    const goals: string[] = [];
+    const r = await render(<AppsPage api={api} onBack={() => {}} authorSession="Session A" onAuthor={(goal) => goals.push(goal)} />);
+    await flush();
+    await click(button(r.container, '+ App')!);
+    await setTextarea(r.container.querySelector('#app-goal'), 'Inspect failed turns');
+    await click(button(r.container, 'Prepare agent prompt')!);
+    expect(goals).toEqual(['Inspect failed turns']);
+    expect(store.size).toBe(0);
   });
 });

@@ -1399,3 +1399,8 @@ input:not([type="checkbox"]):not([type="radio"]):focus-visible, textarea:focus-v
 .wait-row .asked-waiting { color: var(--ink3); }
 .wait-turns { margin: 0 0 0.25rem 5rem; display: flex; flex-direction: column; gap: 0.125rem; font-size: var(--fs-s); color: var(--ink3); }
 .wait-group > .wait-row ~ .wait-row { margin-left: 5rem; }
+
+/* Agent-authored app drafts use the existing page and form controls. */
+.apps-author { display: grid; gap: 0.5rem; margin-bottom: 1rem; min-width: 0; }
+.page .apps-author textarea.pg-text { height: auto; min-height: 5rem; resize: vertical; font-family: inherit; }
+.apps-side pre.apps-expr { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0 0 1rem; }

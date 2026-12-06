@@ -14,6 +14,8 @@ import {
   toolInputSummary,
 } from '../utils/format';
 import { Markdown } from './Markdown';
+import { Button } from './Controls';
+import { AppDraft, recognizeAppDraft } from '../data/appDraft';
 import { Loading } from './Notice';
 import { Session, STATE } from '../words';
 import { Cost } from './Cost';
@@ -31,6 +33,7 @@ import { ContextView } from './ContextView';
 import { SessionContext, TurnChangesPage, TurnContext, TurnDiff } from '../types';
 
 interface RightPanelProps {
+  onDraftApp?: (draft: AppDraft) => void;
   turn: Turn | null;
   totalTurns: number;
   // The last click on an event; a new nonce is a new selection, even of the same id.
@@ -169,6 +172,7 @@ function tabShows(tab: TabKey, turn: TurnDetail | undefined, eventId: string): b
 }
 
 const TurnPanel: React.FC<TurnPanelProps> = ({
+  onDraftApp,
   turn,
   totalTurns,
   selection,
@@ -620,6 +624,12 @@ const TurnPanel: React.FC<TurnPanelProps> = ({
               // Formatted as the chat shows it.
               <div className="m-agent md-reply result-md">
                 <Markdown text={turn.reply ?? detail.agentResponse ?? ''} files={{ session: turn.sessionId, folder: turn.folder }} />
+                {onDraftApp && turn.state === 'finished' && recognizeAppDraft(turn.reply ?? detail.agentResponse ?? '') && (
+                  <Button kind="secondary" small onClick={() => {
+                    const text = recognizeAppDraft(turn.reply ?? detail.agentResponse ?? '');
+                    if (text) onDraftApp({ text, session: turn.sessionId, turn: turn.id });
+                  }}>Review as app draft</Button>
+                )}
               </div>
             ) : (
               <p className="dim">No reply yet.</p>
