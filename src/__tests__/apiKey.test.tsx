@@ -204,6 +204,7 @@ describe('The provider agent form', () => {
       access: [
         { kind: 'openrouter', label: 'OpenRouter key', models: ['deepseek/deepseek-v4.1-flash'], any_model: true, key_env: 'OPENROUTER_API_KEY' },
         { kind: 'xai', label: 'xAI key', models: ['grok-4.7', 'grok-4.6'], any_model: true, key_name: 'xai' },
+        { kind: 'ollama', label: 'Local Ollama', models: ['qwen3.5:4b'], any_model: true },
       ],
     } as Harness,
   ];
@@ -227,4 +228,21 @@ describe('The provider agent form', () => {
     await flush();
     expect(createAgent).toHaveBeenCalledWith(expect.objectContaining({ harness: 'opencode', access: 'xai', model: 'grok-4.7' }));
   });
+  it('sets up a local provider without asking for a vendor sign-in or key', async () => {
+    const f = fakeApi();
+    const createAgent = vi.fn(async () => ({}) as never);
+    const { container } = await render(
+      <AgentsDialog loadHarnesses={async () => harnesses} createAgent={createAgent} updateAgent={vi.fn()} onClose={() => undefined} subscriptions={f.api} />,
+    );
+    await flush();
+    await click(container.querySelector('[data-access="ollama"]'));
+    await flush();
+    expect(container.querySelector('.key-row')).toBeNull();
+    expect(container.textContent).toContain('Local Ollama is provided by AgentBus. No API key is required.');
+    expect((container.querySelector('input[name="model"]') as HTMLInputElement).value).toBe('qwen3.5:4b');
+    await act(async () => { (container.querySelector('form.agent-form') as HTMLFormElement).requestSubmit(); });
+    await flush();
+    expect(createAgent).toHaveBeenCalledWith(expect.objectContaining({ harness: 'opencode', access: 'ollama', model: 'qwen3.5:4b' }));
+  });
+
 });

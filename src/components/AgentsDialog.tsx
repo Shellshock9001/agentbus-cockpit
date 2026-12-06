@@ -286,6 +286,7 @@ export const AgentsDialog: React.FC<AgentsDialogProps> = ({
   // A key set in Settings that the access uses: the vendor's (access "api")
   // or a provider's, such as xAI's (access "xai"). The service names it.
   const apiKey = form?.access === "api" || (!openRouter && !!access?.key_name);
+  const provider = !!access && !["api", "subscription", "openrouter"].includes(access.kind);
 
   // While a save is in flight nothing closes: its answer would land on
   // whatever came next.
@@ -348,7 +349,9 @@ export const AgentsDialog: React.FC<AgentsDialogProps> = ({
                     ? `${PRODUCT} adds your OpenRouter key to each call.`
                     : apiKey
                       ? `${PRODUCT} adds your ${vendorKeys[access?.key_name ?? ""]?.label ?? access?.label ?? "API key"} to each call.`
-                      : `${PRODUCT} adds your ${hName} sign-in to each call.`}
+                      : provider
+                        ? `${access?.label} is provided by ${PRODUCT}. No API key is required.`
+                        : `${PRODUCT} adds your ${hName} sign-in to each call.`}
                 </span>
               </div>
               {subscriptions && form.access === "subscription" && form.harness && (
@@ -369,7 +372,7 @@ export const AgentsDialog: React.FC<AgentsDialogProps> = ({
                     placeholder={
                       access.kind === "openrouter"
                         ? "an OpenRouter model id"
-                        : access.kind !== "api" && access.key_name
+                        : provider
                           ? "a model id"
                           : `empty: ${hName}'s default`
                     }
@@ -412,7 +415,9 @@ export const AgentsDialog: React.FC<AgentsDialogProps> = ({
                   </span>
                 )}
                 <span className="nd-note">
-                  {access?.kind !== "openrouter" && access?.any_model ? (
+                  {provider ? (
+                    <>Choose a model offered by this provider, or enter its model ID.</>
+                  ) : access?.kind !== "openrouter" && access?.any_model ? (
                     <>Empty uses {hName}&apos;s default.</>
                   ) : (
                     <>
